@@ -102,6 +102,6 @@ export type Insight = {
 export const DEFAULT_CONFIG: Config = {
   databaseUrl: "https://health-monitor-a4958-default-rtdb.firebaseio.com",
   deviceId: "esp32s3_14c19fcb0d3c",
-  refreshMs: 3000,
+  refreshMs: 1000,
   tileUrl: "https://tile.openstreetmap.org/{z}/{x}/{y}.png",
 };

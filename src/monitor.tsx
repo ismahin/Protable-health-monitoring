@@ -7,8 +7,9 @@ import React, {
   useRef,
   useState,
 } from "react";
-import { AppState } from "react-native";
+import { AppState, Platform } from "react-native";
 import AsyncStorage from "@react-native-async-storage/async-storage";
+import { watchLatest } from "./live";
 import {
   DEFAULT_CONFIG,
   type Config,
@@ -46,6 +47,18 @@ function useMonitorState() {
     AppState.currentState !== "background" &&
       AppState.currentState !== "inactive",
   );
+  const [online, setOnline] = useState(true);
+  useEffect(() => {
+    if (Platform.OS !== "web") return;
+    const update = () => setOnline(navigator.onLine);
+    update();
+    window.addEventListener("online", update);
+    window.addEventListener("offline", update);
+    return () => {
+      window.removeEventListener("online", update);
+      window.removeEventListener("offline", update);
+    };
+  }, []);
   const historyKeys = useRef<Record<string, Telemetry>>({}),
     sessionRef = useRef("");
   useEffect(() => {
@@ -82,25 +95,23 @@ function useMonitorState() {
     };
   }, []);
   useEffect(() => {
-    if (!ready || !active) return;
+    if (!ready || !active || !online) return;
     const controller = new AbortController();
     let cancelled = false,
-      timer: ReturnType<typeof setTimeout>;
-    let round = 0;
-    const tick = async () => {
-      try {
-        const raw = await readDatabase<unknown>(
-          config,
-          "latest",
-          {},
-          controller.signal,
-        );
-        const record = normalizeTelemetry(raw);
+      round = 0,
+      sessionsRequested = false;
+    void watchLatest(
+      config,
+      (raw) => {
         if (cancelled) return;
-        if (!record)
-          throw new Error(
+        const record = normalizeTelemetry(raw);
+        setLoading(false);
+        if (!record) {
+          setError(
             "No compatible device data found. Check the database URL and device ID.",
           );
+          return;
+        }
         setLatest(record);
         setError("");
         if (round++ % 10 === 0)
@@ -108,43 +119,44 @@ function useMonitorState() {
             `health-cache:${config.deviceId}`,
             JSON.stringify(record),
           ).catch(() => {});
-        if (round === 1) {
-          const available = await readDatabase<Record<string, boolean>>(
+        if (!sessionsRequested) {
+          sessionsRequested = true;
+          void readDatabase<Record<string, boolean>>(
             config,
             "sessions",
             { shallow: "true" },
             controller.signal,
-          );
-          if (!cancelled)
-            setSessions(
-              [
-                record.sessionId!,
-                ...Object.keys(available || {}).filter(
-                  (s) => s !== record.sessionId,
-                ),
-              ].filter(Boolean),
-            );
+          )
+            .then((available) => {
+              if (!cancelled)
+                setSessions(
+                  [
+                    record.sessionId!,
+                    ...Object.keys(available || {}).filter(
+                      (s) => s !== record.sessionId,
+                    ),
+                  ].filter(Boolean),
+                );
+            })
+            .catch(() => {});
         }
-      } catch (e) {
-        if (!cancelled)
-          setError(e instanceof Error ? e.message : "Connection unavailable.");
-      } finally {
+      },
+      (error) => {
         if (!cancelled) {
           setLoading(false);
-          timer = setTimeout(tick, config.refreshMs);
+          setError(error.message);
         }
-      }
-    };
-    void tick();
+      },
+      controller.signal,
+    );
     return () => {
       cancelled = true;
       controller.abort();
-      clearTimeout(timer);
     };
-  }, [config, ready, active, revision]);
+  }, [config, ready, active, online, revision]);
   const session = selectedSession || latest?.sessionId || "";
   useEffect(() => {
-    if (!ready || !active || !session || paused) return;
+    if (!ready || !active || !online || !session || paused) return;
     let cancelled = false,
       timer: ReturnType<typeof setTimeout>;
     const controller = new AbortController();
@@ -224,7 +236,7 @@ function useMonitorState() {
       controller.abort();
       clearTimeout(timer);
     };
-  }, [config, ready, session, active, paused, revision]);
+  }, [config, ready, session, active, online, paused, revision]);
   const loadOlder = useCallback(async () => {
     if (historyLoading || !session) return;
     setHistoryLoading(true);
@@ -291,7 +303,7 @@ function useMonitorState() {
     error,
     loading,
     now,
-    fresh: isFresh(latest, now),
+    fresh: online && isFresh(latest, now),
     paused,
     setPaused,
     refresh: () => setRevision((r) => r + 1),
