@@ -34,6 +34,8 @@ try {
     await page.getByRole("tab", { name: "Device", exact: true }).count(),
     0,
   );
+  await page.getByText("Body temp", { exact: true }).waitFor();
+  assert.equal(await page.getByText("ECG rate", { exact: true }).count(), 0);
   await noOverflow();
   await capture("home-desktop");
   await tab("Signals");

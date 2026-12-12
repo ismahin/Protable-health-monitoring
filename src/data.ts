@@ -80,6 +80,27 @@ export function normalizeTelemetry(value: unknown): Telemetry | null {
     return null;
   return {
     ...v,
+    temperature: {
+      sensor: "MAX30205",
+      present: v.temperature?.present === true,
+      valid:
+        v.temperature?.present === true &&
+        v.temperature?.valid === true &&
+        finite(v.temperature?.celsius) &&
+        v.temperature.celsius >= -128 &&
+        v.temperature.celsius < 128 &&
+        finite(v.temperature?.ageMs) &&
+        v.temperature.ageMs >= 0 &&
+        v.temperature.ageMs < 5000,
+      celsius: finite(v.temperature?.celsius)
+        ? v.temperature.celsius
+        : undefined,
+      fahrenheit: finite(v.temperature?.celsius)
+        ? (v.temperature.celsius * 9) / 5 + 32
+        : undefined,
+      ageMs: finite(v.temperature?.ageMs) ? v.temperature.ageMs : undefined,
+      i2cAddress: v.temperature?.i2cAddress,
+    },
     pulseOx: {
       ...v.pulseOx,
       heartRateValid:
@@ -123,6 +144,26 @@ export function normalizeTelemetry(value: unknown): Telemetry | null {
 export function isFresh(v: Telemetry | null, now = Date.now()) {
   const age = now - (v?.measuredAtEpochMs || 0);
   return !!v && age >= -5000 && age < 15000;
+}
+export function temperatureF(
+  v: Telemetry | null,
+  now = Date.now(),
+): number | undefined {
+  const t = v?.temperature;
+  if (
+    !v ||
+    !isFresh(v, now) ||
+    !t?.present ||
+    !t.valid ||
+    !finite(t.celsius) ||
+    t.celsius < -128 ||
+    t.celsius >= 128 ||
+    !finite(t.ageMs) ||
+    t.ageMs < 0 ||
+    t.ageMs + Math.max(0, now - v.measuredAtEpochMs) >= 5000
+  )
+    return undefined;
+  return (t.celsius * 9) / 5 + 32;
 }
 export function ecgPoints(blocks: Record<string, EcgBlock>): Point[] {
   const points = new Map<number, Point>();
@@ -233,23 +274,27 @@ export function reducePoints(points: Point[], width: number): Point[] {
 }
 export function trendPoints(
   history: Telemetry[],
-  metric: "hr" | "spo2" | "ecg",
+  metric: "hr" | "spo2" | "ecg" | "temp",
 ): Point[] {
   return history
     .map((v) => ({
       t: v.measuredAtEpochMs,
       y:
-        metric === "hr"
-          ? (v.pulseOx.heartRateBpm ?? 0)
-          : metric === "spo2"
-            ? (v.pulseOx.spo2Percent ?? 0)
-            : (v.ecg.heartRateBpm ?? 0),
+        metric === "temp"
+          ? (temperatureF(v, v.measuredAtEpochMs) ?? NaN)
+          : metric === "hr"
+            ? (v.pulseOx.heartRateBpm ?? 0)
+            : metric === "spo2"
+              ? (v.pulseOx.spo2Percent ?? 0)
+              : (v.ecg.heartRateBpm ?? 0),
       gap:
-        metric === "hr"
-          ? !v.pulseOx.heartRateValid
-          : metric === "spo2"
-            ? !v.pulseOx.spo2Valid
-            : !v.ecg.heartRateValid,
+        metric === "temp"
+          ? temperatureF(v, v.measuredAtEpochMs) === undefined
+          : metric === "hr"
+            ? !v.pulseOx.heartRateValid
+            : metric === "spo2"
+              ? !v.pulseOx.spo2Valid
+              : !v.ecg.heartRateValid,
     }))
     .sort((a, b) => a.t - b.t);
 }

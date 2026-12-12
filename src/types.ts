@@ -4,6 +4,15 @@ export type Telemetry = {
   measuredAtEpochMs: number;
   receivedAt?: number;
   uptimeMs: number;
+  temperature?: {
+    sensor?: string;
+    present: boolean;
+    valid: boolean;
+    celsius?: number;
+    fahrenheit?: number;
+    ageMs?: number;
+    i2cAddress?: number;
+  };
   pulseOx: {
     heartRateValid: boolean;
     heartRateBpm?: number;

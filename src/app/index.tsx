@@ -14,7 +14,7 @@ import {
 } from "../components/ui";
 import { Metric } from "../components/Metric";
 import Chart from "../components/Chart";
-import { windowPoints } from "../data";
+import { temperatureF, windowPoints } from "../data";
 import { analyze } from "../insights";
 export default function Overview() {
   const m = useMonitor(),
@@ -32,7 +32,19 @@ export default function Overview() {
           unit="bpm"
           color={C.red}
           note={
-            v?.pulseOx.heartRateValid ? "Pulse detected" : "Waiting for finger"
+            v?.pulseOx.heartRateValid
+              ? "Pulse detected"
+              : {
+                  "PLACE FINGER": "Place finger",
+                  COLLECTING: "Collecting pulse",
+                  "WEAK PULSE": "Weak pulse signal",
+                  MOVEMENT: "Keep finger still",
+                  "HOLD STILL": "Keep finger still",
+                  STABILIZING: "Settling",
+                  MEASURING: "Acquiring pulse",
+                  "SIGNAL CLIPPED": "Signal clipped",
+                  "SENSOR MISSING": "Sensor unavailable",
+                }[v?.pulseOx.status ?? ""] || "Waiting for pulse"
           }
         />
         <Metric
@@ -44,16 +56,16 @@ export default function Overview() {
           note={v?.pulseOx.spo2Valid ? "SpO₂ estimate" : "Waiting for reading"}
         />
         <Metric
-          title="ECG rate"
-          icon="pulse-outline"
-          value={v?.ecg.heartRateValid ? v.ecg.heartRateBpm : undefined}
-          unit="bpm"
+          title="Body temp"
+          icon="thermometer-outline"
+          value={temperatureF(v, m.now)}
+          unit={"\u00b0F"}
+          decimals={1}
+          color={C.amber}
           note={
-            leadOff
-              ? "Lead disconnected"
-              : v?.ecg.heartRateValid
-                ? "Signal acquired"
-                : "Acquiring signal"
+            temperatureF(v, m.now) !== undefined
+              ? "Sensor temperature"
+              : "Sensor unavailable"
           }
         />
         <Metric

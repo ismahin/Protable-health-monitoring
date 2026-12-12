@@ -2,7 +2,7 @@
 
 The browser companion to the PHMS mobile app. Built with Expo SDK 58, React and React Native Web, with a dark responsive dashboard and reduced-motion-aware animations.
 
-- **Home:** heart rate in bpm, oxygen saturation in %, ECG rate and satellite status.
+- **Home:** heart rate in bpm, oxygen saturation in %, body temperature in Fahrenheit and satellite status.
 - **Signals:** real ECG and PPG traces, time windows, pause/resume, quality filtering, trends, sessions and JSON export.
 - **Location:** receiver coordinates on OpenStreetMap with altitude, speed and GPS diagnostics.
 - **Insights:** on-device quality checks and direct Groq question answering. Each question is independent; closing chat clears it.
@@ -69,3 +69,9 @@ npm run test:chat-ui
 The chat browser check makes one small real Groq request, then mocks errors to verify retry/cancel behavior. Browser screenshots can contain live GPS readings and stay in ignored `artifacts/`. Data fixtures are used only in tests.
 
 See [Expo web deployment](https://docs.expo.dev/guides/publishing-websites/) for the static export configuration. Leaflet's license is in `licenses/`.
+
+## Temperature and pulse update - 12 December 2026
+
+The dashboard replaces ECG BPM with body/sensor temperature in degrees Fahrenheit (one decimal place). ECG waveform viewing remains available. The Temperature trend replaces the ECG-rate trend. Celsius from Firebase is converted using F = C * 9/5 + 32; missing, failed or stale sensor samples display a dash and create gaps in the graph. Older firmware without temperature data remains compatible.
+
+Pulse status now distinguishes collecting, weak signal and movement instead of always saying to place a finger. The ESP32 firmware uses an eight-second periodicity check with consistency checks before publishing a pulse rate. Synthetic on-board tests are separate from live measurements. The current hardware has shown weak/nonperiodic pulse input and intermittent temperature I2C transactions; changes do not establish medical accuracy or guarantee a physical connection is repaired.

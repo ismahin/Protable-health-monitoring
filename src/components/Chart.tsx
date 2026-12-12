@@ -34,7 +34,7 @@ export default function Chart({
     max = ys.length ? Math.max(...ys) : 1;
   const pad = Math.max(
     (max - min) * 0.15,
-    unit === "%" ? 1 : unit === "bpm" ? 4 : 10,
+    unit === "%" || unit === "\u00b0F" ? 1 : unit === "bpm" ? 4 : 10,
   );
   min -= pad;
   max += pad;
@@ -80,7 +80,9 @@ export default function Chart({
                 fill={C.muted}
                 fontSize={9}
               >
-                {(max - (i * (max - min)) / 4).toFixed(unit === "%" ? 1 : 0)}
+                {(max - (i * (max - min)) / 4).toFixed(
+                  unit === "%" || unit === "\u00b0F" ? 1 : 0,
+                )}
               </SvgText>
             </React.Fragment>
           );

@@ -20,7 +20,7 @@ export default function Signals() {
   const m = useMonitor();
   const [seconds, setSeconds] = useState(10),
     [validOnly, setValidOnly] = useState(false),
-    [metric, setMetric] = useState<"hr" | "spo2" | "ecg">("hr"),
+    [metric, setMetric] = useState<"hr" | "spo2" | "temp">("hr"),
     [notice, setNotice] = useState("");
   const save = async () => {
     try {
@@ -103,7 +103,7 @@ export default function Signals() {
           values={[
             { value: "hr", label: "Heart rate" },
             { value: "spo2", label: "SpO₂" },
-            { value: "ecg", label: "ECG rate" },
+            { value: "temp", label: "Temperature" },
           ]}
           value={metric}
           onChange={setMetric}
@@ -113,8 +113,12 @@ export default function Signals() {
             points={trendPoints(m.history, metric)}
             mode="trend"
             height={200}
-            unit={metric === "spo2" ? "%" : "bpm"}
-            color={metric === "spo2" ? C.blue : C.green}
+            unit={
+              metric === "temp" ? "\u00b0F" : metric === "spo2" ? "%" : "bpm"
+            }
+            color={
+              metric === "temp" ? C.amber : metric === "spo2" ? C.blue : C.green
+            }
           />
         </View>
       </Card>

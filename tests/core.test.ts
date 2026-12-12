@@ -1,6 +1,8 @@
 import { describe, it, expect } from "vitest";
 import {
   normalizeTelemetry,
+  temperatureF,
+  trendPoints,
   isFresh,
   ecgPoints,
   ppgPoints,
@@ -204,4 +206,62 @@ describe("local analysis safety and evidence", () => {
     expect(answerQuestion("gps", record(), [], now)).toContain(
       "0.000000, 0.000000",
     ));
+});
+
+describe("temperature readings in Fahrenheit", () => {
+  it("keeps older firmware compatible and withholds missing temperature", () => {
+    const v = normalizeTelemetry(record());
+    expect(v).not.toBeNull();
+    expect(temperatureF(v, now)).toBeUndefined();
+  });
+  it("converts Celsius on the sensor into Fahrenheit, including zero", () => {
+    const v = normalizeTelemetry(
+      record({
+        temperature: { present: true, valid: true, celsius: 37, ageMs: 100 },
+      }),
+    )!;
+    expect(temperatureF(v, now)).toBeCloseTo(98.6);
+    const zero = normalizeTelemetry(
+      record({
+        temperature: { present: true, valid: true, celsius: 0, ageMs: 0 },
+      }),
+    )!;
+    expect(temperatureF(zero, now)).toBe(32);
+  });
+  it("hides failed, malformed and stale temperature samples", () => {
+    for (const temperature of [
+      { present: true, valid: false, celsius: 37, ageMs: 0 },
+      { present: false, valid: true, celsius: 37, ageMs: 0 },
+      { present: true, valid: true, celsius: NaN, ageMs: 0 },
+      { present: true, valid: true, celsius: 37, ageMs: 5000 },
+      { present: true, valid: true, celsius: 37, ageMs: -1 },
+    ])
+      expect(
+        temperatureF(normalizeTelemetry(record({ temperature })), now),
+      ).toBeUndefined();
+    const v = normalizeTelemetry(
+      record({
+        temperature: { present: true, valid: true, celsius: 37, ageMs: 1000 },
+      }),
+    );
+    expect(temperatureF(v, now + 4000)).toBeUndefined();
+  });
+  it("preserves gaps in temperature history instead of drawing zero values", () => {
+    const valid = normalizeTelemetry(
+      record({
+        temperature: { present: true, valid: true, celsius: 37, ageMs: 0 },
+      }),
+    )!;
+    const invalid = normalizeTelemetry(
+      record({
+        measuredAtEpochMs: now + 2000,
+        temperature: { present: true, valid: false, ageMs: 0 },
+      }),
+    )!;
+    const points = trendPoints([valid, invalid], "temp");
+    expect(points[0].y).toBeCloseTo(98.6);
+    expect(points[0].gap).toBe(false);
+    expect(points[1].gap).toBe(true);
+    expect(Number.isNaN(points[1].y)).toBe(true);
+  });
 });

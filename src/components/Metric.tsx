@@ -9,6 +9,7 @@ export function Metric({
   icon,
   color = C.green,
   note,
+  decimals = 0,
 }: {
   title: string;
   value?: number;
@@ -16,6 +17,7 @@ export function Metric({
   icon: IconName;
   color?: string;
   note: string;
+  decimals?: number;
 }) {
   return (
     <Card style={{ flex: 1, minWidth: 128, padding: 14, overflow: "hidden" }}>
@@ -35,7 +37,7 @@ export function Metric({
         <Txt
           style={{ fontFamily: fonts.extra, fontSize: 32, letterSpacing: -1 }}
         >
-          {value === undefined ? "—" : value.toFixed(0)}
+          {value === undefined ? "—" : value.toFixed(decimals)}
         </Txt>
         <Txt style={{ color: C.muted, fontSize: 12 }}>{unit}</Txt>
       </Row>

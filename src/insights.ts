@@ -48,7 +48,7 @@ export function analyze(
     result.push({
       id: "quality",
       title: "Let the ECG signal settle",
-      body: "The firmware reports a weak, noisy, or settling signal. ECG heart rate is withheld until the input passes its quality checks.",
+      body: "The firmware reports a weak, noisy, or settling signal. Use the trace only as an engineering preview until the signal passes quality checks.",
       action:
         "Keep the cable still and check electrode contact before interpreting the trace.",
       tone: "attention",
